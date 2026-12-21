@@ -403,7 +403,7 @@ def merge_intervals(intervals):
     return merged
 ```
 
-- [ ] **Merge Intervals** (LC 56, medium, core): sort by start
+- [x] **Merge Intervals** (LC 56, medium, core): sort by start
 - [ ] **Insert Interval** (LC 57, medium): before, overlapping, after
 - [ ] **Non-overlapping Intervals** (LC 435, medium): sort by end, greedy
 - [ ] **Minimum Number of Arrows to Burst Balloons** (LC 452, medium): sort by end, greedy
@@ -412,65 +412,84 @@ def merge_intervals(intervals):
 
 ## 7. Binary search
 
-Halving the search space each step gives O(log n), on sorted arrays and on any yes-or-no question whose answer flips exactly once.
+Binary search finds the spot where the answer changes from no to yes. Each check at the middle rules out half of what is left, so 1,000 items need about 10 checks.
 
-- **On an array:** find the first index where a condition becomes true. `bisect.bisect_left` and `bisect_right` do this for plain values.
-- **Rotated array:** one half is always sorted; decide which, then check whether the target lies in it.
-- **On the answer:** when asked for the smallest value that works, binary search the value and write an `ok(x)` check.
+*Diagram: Each check at the middle rules out half of what is left (binary search · finding the first yes in 3 checks)*
 
-### How to spot it
+### When to use it
 
-- The input is sorted, or sorted and then rotated, and the question expects better than a full scan.
-- Or the question asks for the smallest or largest value that makes something possible, and if a value works then every larger value works too.
+- The input is sorted and you need to find something in it.
+- The question asks for the smallest value that works, such as the slowest speed that still finishes on time. Small values fail and large values work, so the answers go no, no, yes, yes.
 
-### How to solve it
+### How to think about it
 
-1. Decide what `lo` and `hi` mean: the range that can still contain the answer.
-2. Look at the middle.
-3. Throw away the half that cannot contain the answer.
-4. For “smallest value that works”: write a function `ok(x)` that returns true or false, then search for the first x where it is true.
+1. **What is the row?** Positions in a sorted array, or the range of possible answers, such as speeds 1 to 11.
+2. **What is the yes-or-no question?** One you can answer for a single position: “is this number at least the target?” or “does this speed finish on time?”
+3. **Check the middle.** Yes means the answer is here or to the left. No means it is to the right. Repeat until one position is left.
 
-### Worked example
-
-Koko Eating Bananas: piles `[3, 6, 7, 11]`, 8 hours allowed. At speed x, a pile of p takes p / x hours rounded up. Speeds to consider run from 1 to 11, the largest pile.
-
-| lo | hi | mid | Hours at speed mid | Works within 8? | Next |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 11 | 6 | 1 + 1 + 2 + 2 = 6 | yes | hi = 6 |
-| 1 | 6 | 3 | 1 + 2 + 3 + 4 = 10 | no | lo = 4 |
-| 4 | 6 | 5 | 1 + 2 + 2 + 3 = 8 | yes | hi = 5 |
-| 4 | 5 | 4 | 1 + 2 + 2 + 3 = 8 | yes | hi = 4 |
-
-`lo` and `hi` meet at 4, so the answer is speed 4. Eleven candidate speeds needed only four checks.
-
-### Common mistakes
-
-- Writing `lo = mid` instead of `lo = mid + 1`, which loops forever when two candidates remain.
-- Setting the bounds too tight. Here `hi` must be the largest pile, the slowest speed that always works.
+### Code
 
 ```python
-def lower_bound(nums, target):     # first index with nums[i] >= target
-    lo, hi = 0, len(nums)
+def first_yes(lo, hi, is_yes):
     while lo < hi:
         mid = (lo + hi) // 2
-        if nums[mid] < target:
-            lo = mid + 1
+        if is_yes(mid):
+            hi = mid          # yes: the answer is mid or to its left
         else:
-            hi = mid
-    return lo
-
-def smallest_that_works(lo, hi, ok):   # smallest x in [lo, hi] with ok(x) true
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if ok(mid):
-            hi = mid
-        else:
-            lo = mid + 1
+            lo = mid + 1      # no: the answer is to its right
     return lo
 ```
 
-- [ ] **Search in Rotated Sorted Array** (LC 33, medium, core): find the sorted half
-- [ ] **Koko Eating Bananas** (LC 875, medium, core): binary search on the answer
+Every problem in this section is this function with a different question:
+
+| Problem | The row | The yes-or-no question |
+| --- | --- | --- |
+| Find a target in sorted `nums` | Indexes 0 to `len(nums) - 1` | Is `nums[i] >= target`? Afterwards, check that the number found is the target |
+| Smallest speed that finishes on time | Speeds 1 to the largest pile | Does this speed finish within the hours allowed? |
+
+### Watch out
+
+- After a yes, use `hi = mid`, not `mid - 1`. The middle may be the answer.
+- If nothing says yes, the function returns the last position. Check that one yourself.
+
+### Special case: rotated array
+
+**Rotated array, step by step.** Do not look for the rotation point. At every step, one of the two halves around `mid` is sorted, and a sorted half can be checked with one comparison.
+
+1. If `nums[mid]` is the target, return `mid`.
+2. If `nums[lo] <= nums[mid]`, the left half is sorted. Otherwise the right half is sorted.
+3. If the target lies inside the sorted half, search that half. If not, search the other half.
+
+```python
+def search(nums, target):
+    lo, hi = 0, len(nums) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if nums[mid] == target:
+            return mid
+        if nums[lo] <= nums[mid]:                 # left half is sorted
+            if nums[lo] <= target < nums[mid]:
+                hi = mid - 1
+            else:
+                lo = mid + 1
+        else:                                     # right half is sorted
+            if nums[mid] < target <= nums[hi]:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+    return -1
+```
+
+```text
+nums = [4, 5, 6, 7, 0, 1, 2], target = 0
+
+lo=0 hi=6 mid=3 value 7   left half [4, 5, 6, 7] is sorted, 0 is not inside   go right
+lo=4 hi=6 mid=5 value 1   left half [0, 1] is sorted, 0 is inside             go left
+lo=4 hi=4 mid=4 value 0   found, return 4
+```
+
+- [x] **Search in Rotated Sorted Array** (LC 33, medium, core): find the sorted half
+- [x] **Koko Eating Bananas** (LC 875, medium, core): binary search on the answer
 - [ ] **Binary Search** (LC 704, easy): the base template
 - [ ] **Find First and Last Position of Element in Sorted Array** (LC 34, medium): lower and upper bound
 - [ ] **Find Minimum in Rotated Sorted Array** (LC 153, medium): compare mid with the right end
@@ -530,7 +549,7 @@ def daily_temperatures(temps):
     return answer
 ```
 
-- [ ] **Daily Temperatures** (LC 739, medium, core): next greater element
+- [x] **Daily Temperatures** (LC 739, medium, core): next greater element
 - [ ] **Next Greater Element I** (LC 496, easy): stack plus a lookup dict
 - [ ] **Sliding Window Maximum** (LC 239, hard): monotonic deque
 - [ ] **Largest Rectangle in Histogram** (LC 84, hard): next smaller on both sides
@@ -594,7 +613,7 @@ def sort_colors(nums):             # 0s, 1s and 2s in one pass
             high -= 1
 ```
 
-- [ ] **Sort Colors** (LC 75, medium, core): Dutch national flag
+- [x] **Sort Colors** (LC 75, medium, core): Dutch national flag
 - [ ] **Missing Number** (LC 268, easy): sum or XOR
 - [ ] **Majority Element** (LC 169, easy): majority vote
 - [ ] **Find All Numbers Disappeared in an Array** (LC 448, easy): index marking
