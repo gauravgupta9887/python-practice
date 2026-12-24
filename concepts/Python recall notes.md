@@ -31,6 +31,40 @@ Async code lets one thread handle many tasks that spend their time waiting on th
 
 So tasks never run at the same instant. They take turns, and they only switch at `await`.
 
+### What a coroutine object is
+
+Calling an `async def` function does not run it. It hands back a coroutine object: that one call, with its arguments, set up and waiting to be run. The body runs only when something runs the object, which means `await` inside async code or `asyncio.run` at the top.
+
+```python
+import asyncio
+
+async def greet(name):
+    print("running for", name)
+    return "hello " + name
+
+c = greet("Gaurav")              # calling it: the body does NOT run
+print("after the call")
+print(type(c).__name__)
+result = asyncio.run(c)          # now the body runs
+print(result)
+```
+
+```text
+after the call
+coroutine
+running for Gaurav
+hello Gaurav
+```
+
+“after the call” prints before “running for Gaurav”, which shows the call alone ran nothing.
+
+| What you write | What you get |
+| --- | --- |
+| `greet("B")` | A coroutine object. Nothing has run. |
+| `await greet("B")` | The body runs, and you get `"hello B"` |
+
+It is the same idea as a generator: calling a generator function also runs nothing and hands back an object that runs later.
+
 ### Worked example
 
 ```python
@@ -514,3 +548,111 @@ print(list(messages(only_errors(log))))
 - Looping over a generator twice. The second loop gets nothing.
 - Calling `len()` on a generator or indexing it. Neither works; convert to a list if you need them.
 - Expecting the body to run when the function is called. Nothing runs until the first `next()`.
+
+## Context managers
+
+A context manager runs setup code when a `with` block starts and cleanup code when the block ends, even if the block raises an error.
+
+### Answer first
+
+1. What does `with` guarantee?
+2. Which two methods make a class usable in `with`?
+3. What is the shortest way to write your own context manager?
+4. What does `contextlib.closing` do?
+
+### How it works
+
+1. `with X as y:` calls `X.__enter__()` and gives what it returns to `y`.
+2. The block runs.
+3. When the block ends, for any reason, Python calls `X.__exit__(...)`. This is the guarantee: cleanup always runs.
+4. If the block raised an error, `__exit__` receives it. Returning False, or nothing, lets the error continue. Returning True hides it.
+
+### Worked example: a class
+
+```python
+class Timer:
+    def __enter__(self):
+        print("enter: start the clock")
+        return self
+    def __exit__(self, exc_type, exc, tb):
+        print("exit: stop the clock, error seen:", exc_type.__name__ if exc_type else None)
+        return False                      # do not hide the error
+
+with Timer():
+    print("inside the block")
+
+try:
+    with Timer():
+        raise ValueError("boom")
+except ValueError:
+    print("the error still reached the caller")
+```
+
+```text
+enter: start the clock
+inside the block
+exit: stop the clock, error seen: None
+enter: start the clock
+exit: stop the clock, error seen: ValueError
+the error still reached the caller
+```
+
+The second run shows the guarantee: the block raised, `__exit__` still ran, and the error carried on to the caller.
+
+### The short way: `@contextmanager`
+
+Write a generator with one `yield`. Code before the `yield` is setup, code after it is cleanup, and `try`/`finally` makes the cleanup run even when the block fails.
+
+```python
+from contextlib import contextmanager
+
+@contextmanager
+def opened(name):
+    print("setup", name)
+    try:
+        yield name.upper()                # this value goes to the name after "as"
+    finally:
+        print("cleanup", name)
+
+with opened("db") as conn:
+    print("using", conn)
+```
+
+```text
+setup db
+using DB
+cleanup db
+```
+
+### `contextlib.closing`
+
+Some objects have a `close()` method but cannot be used in `with`. `closing(obj)` wraps one so that `close()` is called when the block ends.
+
+```python
+from contextlib import closing
+
+class Connection:
+    def close(self):
+        print("closed")
+
+with closing(Connection()) as c:
+    print("working")
+```
+
+```text
+working
+closed
+```
+
+### Where you will meet it
+
+- **Files and sockets:** `with open(path) as f:`.
+- **Databases:** a session or transaction that commits or rolls back when the block ends.
+- **Locks:** `with lock:` in threaded code.
+- **FastAPI and pytest:** a dependency or fixture that uses `yield` follows the same setup-then-cleanup shape.
+
+### Common mistakes
+
+- Leaving out `try`/`finally` in the generator version, so cleanup is skipped when the block raises.
+- Returning True from `__exit__` by accident, which silently hides errors.
+- Using the resource after the block has ended, when it is already closed.

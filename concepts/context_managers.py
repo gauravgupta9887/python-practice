@@ -37,6 +37,12 @@ class Timer:
     def __exit__(self, exc_type, exc, tb):
         print(f"{self.label} took {time.perf_counter() - self.start:.2f}s")   # cleanup
 
+t = Timer()
+t.__enter__()                        # what "with" calls at the start
+try:
+    print("inside the block")
+finally:
+    t.__exit__(None, None, None)     # what "with" calls at the end
 print("==================================================")
 
 from contextlib import contextmanager

@@ -51,9 +51,20 @@ Every node asks its two children the same question, combines their answers with 
 + 4 → 2: returns 2
 + 5 → 2
 
+### Why it works
+
+A tree is one node plus two smaller trees. If the function gives the right answer for the two smaller trees, one line makes it right for the whole tree. The smallest tree of all, an empty spot, is answered directly, so the chain always ends.
+
 ### When to use it
 
 - The answer for a whole tree can be built from the answers for its left part and its right part: depth, height, diameter, or “are these two trees the same”.
+
+Wording that points to it:
+
+- “Return the **maximum depth** of the tree.”
+- “The **diameter** is the length of the longest path between any two nodes.”
+- “Check whether the two trees are **the same**.”
+- “Is the tree **height-balanced**?”
 
 ### How to think about it
 
@@ -73,6 +84,18 @@ def max_depth(node):
     right = max_depth(node.right)     # ask the right child
     return 1 + max(left, right)       # combine and pass up
 ```
+
+### Step by step
+
+`max_depth` on the tree in the picture. Each child is answered before its parent.
+
+| Call on node | Left child answers | Right child answers | Returns |
+| --- | --- | --- | --- |
+| 4 | 0 (empty) | 0 (empty) | 1 + max(0, 0) = 1 |
+| 5 | 0 (empty) | 0 (empty) | 1 |
+| 2 | 1 (from node 4) | 1 (from node 5) | 1 + max(1, 1) = 2 |
+| 3 | 0 (empty) | 0 (empty) | 1 |
+| 1 | 2 (from node 2) | 1 (from node 3) | 1 + max(2, 1) = 3 |
 
 The same three decisions for the other problems here:
 
@@ -197,16 +220,26 @@ Sometimes a node needs to know something about the nodes above it. Pass that dow
 + below 3
 + 4
 + between 3 and 5
-+ What every node does · checks its own value, · then narrows the range · for each child
++ What every node does · checks its own value, then narrows the range for each child
 + 5 → 3
 + 5 → 8
 + 3 → 1: allowed: below 5
 + 3 → 4
 
+### Why it works
+
+A child cannot see its ancestors, but its parent can hand it what it needs. Each node receives the limit set by everything above it, so one check at each node covers all of its ancestors at once.
+
 ### When to use it
 
 - A node is judged against all its ancestors, not only its parent, as in “is this a valid BST”.
 - The question follows a path from the root: a path sum, or the largest value seen on the way down.
+
+Wording that points to it:
+
+- “Determine whether it is a **valid binary search tree**.”
+- “Is there a **root-to-leaf path** whose values add up to the target?”
+- “A node is good if no node **on the path from the root** to it has a greater value.”
 
 ### How to think about it
 
@@ -217,22 +250,36 @@ Sometimes a node needs to know something about the nodes above it. Pass that dow
 ### Code
 
 ```python
-def is_valid_bst(root, low=float("-inf"), high=float("inf")):
-    if not root:
+def is_valid_bst(node, low=float("-inf"), high=float("inf")):
+    if node is None:                      # an empty spot breaks no rule
         return True
-    if not (low < root.val < high):
+    if not (low < node.val < high):       # outside the range handed down from above
         return False
-    return (is_valid_bst(root.left, low, root.val) and
-            is_valid_bst(root.right, root.val, high))
+    return (is_valid_bst(node.left, low, node.val) and     # left side must stay below me
+            is_valid_bst(node.right, node.val, high))      # right side must stay above me
 
-def has_path_sum(root, target):
-    if not root:
+def has_path_sum(node, target):
+    if node is None:                      # no node, so no path
         return False
-    target -= root.val
-    if not root.left and not root.right:       # a leaf
+    target -= node.val                    # what the rest of the path still has to add up to
+    if node.left is None and node.right is None:   # a leaf: the path ends here
         return target == 0
-    return has_path_sum(root.left, target) or has_path_sum(root.right, target)
+    return has_path_sum(node.left, target) or has_path_sum(node.right, target)
 ```
+
+### Step by step
+
+`is_valid_bst` on the tree in the picture.
+
+| Call on node | Range it receives | Check | It passes down |
+| --- | --- | --- | --- |
+| 5 | any value | passes | “below 5” to the left, “above 5” to the right |
+| 3 | below 5 | 3 is below 5: passes | “below 3” to the left, “between 3 and 5” to the right |
+| 1 | below 3 | passes | nothing: both children are empty |
+| 4 | between 3 and 5 | passes | nothing |
+| 8 | above 5 | passes | nothing |
+
+Every check passes, so the answer is True. If node 4 held a 6, its check “between 3 and 5” would fail, even though 6 is larger than its parent 3.
 
 ### Watch out
 
@@ -263,9 +310,19 @@ A queue visits the tree one level at a time: the root, then its children, then t
 + 3 — 9, 20
 + 20 — 15, 7
 
+### Why it works
+
+A queue gives nodes back in the order they were added. Children are added behind everything already waiting, so every node of the current level comes out before any child does.
+
 ### When to use it
 
 - The question mentions levels: level order, the right side view, the minimum depth.
+
+Wording that points to it:
+
+- “Return the **level order** traversal of the tree.”
+- “Return the values you can see from the **right side**.”
+- “Return the **zigzag** level order.”
 
 ### How to think about it
 
@@ -279,21 +336,34 @@ A queue visits the tree one level at a time: the root, then its children, then t
 from collections import deque
 
 def level_order(root):
-    if not root:
+    if not root:                           # an empty tree has no levels
         return []
-    result, queue = [], deque([root])
+    result = []                            # one list per level
+    queue = deque([root])                  # nodes waiting to be visited
     while queue:
-        level = []
+        level = []                         # values of the level being visited
         for _ in range(len(queue)):        # exactly the nodes of this level
-            node = queue.popleft()
+            node = queue.popleft()         # take the next node of the level
             level.append(node.val)
             if node.left:
-                queue.append(node.left)
+                queue.append(node.left)    # children wait for the next round
             if node.right:
                 queue.append(node.right)
-        result.append(level)
+        result.append(level)               # this level is finished
     return result
 ```
+
+### Step by step
+
+On the tree in the picture.
+
+| Round | Queue at the start | Nodes taken out | Children added | `result` after |
+| --- | --- | --- | --- | --- |
+| 1 | 3 | 3 | 9, 20 | \[\[3\]\] |
+| 2 | 9, 20 | 9, 20 | 15, 7 | \[\[3\], \[9, 20\]\] |
+| 3 | 15, 7 | 15, 7 | none | \[\[3\], \[9, 20\], \[15, 7\]\] |
+
+The queue is empty after round 3, so the loop ends.
 
 ### Watch out
 
@@ -321,10 +391,19 @@ In a binary search tree, everything to the left of a node is smaller and everyth
 + 4 — 2, 6
 + 2 — 1, 3
 
+### Why it works
+
+The rule “smaller on the left, larger on the right” holds at every node. So “everything in the left part, then the node, then everything in the right part” lists the values from smallest to largest. For the same reason, one comparison at a node rules out a whole side.
+
 ### When to use it
 
 - The problem says “binary search tree”.
 - It asks for the kth smallest, the closest value, or the lowest common ancestor in a BST.
+
+Wording that points to it:
+
+- “Given the root of a **binary search tree**, return the **kth smallest** value.”
+- “Find the **lowest common ancestor** of two nodes in a **BST**.”
 
 ### How to think about it
 
@@ -336,27 +415,38 @@ In a binary search tree, everything to the left of a node is smaller and everyth
 
 ```python
 def kth_smallest(root, k):
-    stack, node = [], root
-    while stack or node:
-        while node:                  # go as far left as possible
-            stack.append(node)
+    stack = []                       # waiting list: nodes whose left side is being handled
+    node = root                      # walker: the spot being explored now
+    while stack or node:             # something is waiting, or there is a spot to explore
+        while node:                  # walk left as far as possible
+            stack.append(node)       # remember each node passed on the way
             node = node.left
         node = stack.pop()           # the next value in sorted order
-        k -= 1
+        k -= 1                       # count it
         if k == 0:
-            return node.val
-        node = node.right
+            return node.val          # this is the kth one
+        node = node.right            # now explore its right side
 
 def lca_bst(root, p, q):
     node = root
     while node:
         if p.val < node.val and q.val < node.val:
-            node = node.left
+            node = node.left         # both targets are smaller: go left
         elif p.val > node.val and q.val > node.val:
-            node = node.right
+            node = node.right        # both are larger: go right
         else:
-            return node
+            return node              # they split here, or one of them is this node
 ```
+
+### Step by step
+
+`kth_smallest` with k = 3 on the tree in the picture.
+
+| Round | Walking left adds | Popped and counted | k after | Walker moves to |
+| --- | --- | --- | --- | --- |
+| 1 | 4, 2, 1 | 1 | 2 | the right child of 1, which is empty |
+| 2 | nothing | 2 | 1 | 3, the right child of 2 |
+| 3 | 3 | 3 | 0: return 3 |  |
 
 **Two variables, two jobs, in the loop version of `kth_smallest`.** Keep them separate and the code stays short.
 
@@ -389,10 +479,20 @@ Start at one place, visit everything connected to it, and tick each place off so
 + 3
 + First unticked land cell: start fill 1. · It ticks off all 3 connected cells. · Next unticked land cell: start fill 2. · Next unticked land cell: start fill 3. · 3 starts, so 3 islands.
 
+### Why it works
+
+A fill that starts at one cell reaches exactly the cells connected to it, and ticks all of them. So any land cell still unticked afterwards must belong to a different group. The number of fills you start is therefore the number of groups.
+
 ### When to use it
 
 - The question is about things that are connected: islands, regions, groups of friends, “can you reach”.
 - The input is a grid, or a list of connections between items.
+
+Wording that points to it:
+
+- “Return the **number of islands**.”
+- “Return a **deep copy** of the connected graph.”
+- “Return the **area of the largest island**.”
 
 ### How to think about it
 
@@ -426,6 +526,20 @@ def num_islands(grid):
                 count += 1
     return count
 ```
+
+### Step by step
+
+On the grid in the picture. Cells are written as (row, column), and the scan goes left to right, top to bottom.
+
+| The scan reaches | Unticked land? | The fill ticks off | `count` |
+| --- | --- | --- | --- |
+| (0, 0) | yes | (0, 0), (1, 0), (0, 1) | 1 |
+| (0, 1) | no, already ticked |  | 1 |
+| (1, 3) | yes | (1, 3) | 2 |
+| (3, 0) | yes | (3, 0), (3, 1) | 3 |
+| (3, 1) | no, already ticked |  | 3 |
+
+Every other cell is water, so the answer is 3.
 
 `fill` uses the recursion frame from section 1. The two checks at the top are its “empty spot”. After them it does its own job, the tick, and asks its four neighbours.
 
@@ -471,10 +585,20 @@ BFS spreads out one step at a time, like a ripple. It reaches everything 1 step 
 + 3
 + Round 0: the start cell. · Round 1: every cell 1 step away. · Round 2: every cell 2 steps away. · Round 3: every cell 3 steps away. · The number in a cell is the fewest steps to it.
 
+### Why it works
+
+The queue holds every place that is k steps away before it holds any place that is k + 1 steps away. So the first time a place is reached, no shorter route to it can exist.
+
 ### When to use it
 
 - The question asks for the fewest steps, moves or minutes, and every step costs the same.
 - Several things spread at once, as in “how long until every orange is rotten”. Put all of them in the queue at the start.
+
+Wording that points to it:
+
+- “Return the **minimum number of minutes** until no fresh orange is left.”
+- “Return the length of the **shortest path** from the top-left to the bottom-right.”
+- “Return the **fewest transformations** needed to get from one word to the other.”
 
 ### How to think about it
 
@@ -507,6 +631,17 @@ def fewest_steps(grid, start, target):
         steps += 1                               # one round finished
     return -1
 ```
+
+### Step by step
+
+`fewest_steps(grid, (1, 2), (0, 0))` on the 3 by 5 grid in the picture, with every cell open.
+
+| Round | `steps` during the round | Cells taken out of the queue | Target among them? |
+| --- | --- | --- | --- |
+| 1 | 0 | the start cell (1, 2) | no |
+| 2 | 1 | the 4 cells one step away | no |
+| 3 | 2 | the 6 cells two steps away | no |
+| 4 | 3 | the 4 cells three steps away, which include (0, 0) | yes: return 3 |
 
 The same idea in the problems here:
 
@@ -543,10 +678,20 @@ Some tasks must come before others. Keep taking any task that has nothing left w
 + Course 1 → Course 3
 + Course 2 → Course 3
 
+### Why it works
+
+A task with nothing waiting in front of it is always safe to take next, and taking it can only free other tasks. If some tasks never become free, they must be waiting on each other in a circle, which is exactly a cycle.
+
 ### When to use it
 
 - The question is about prerequisites, dependencies or a build order.
 - It asks “can all of them be finished?” or “in what order?”
+
+Wording that points to it:
+
+- “You must take course b **before** course a. Can you **finish all** the courses?”
+- “Return the **order** in which you should take the courses.”
+- “Given a list of **dependencies**, find a valid build order.”
 
 ### How to think about it
 
@@ -560,22 +705,35 @@ Some tasks must come before others. Keep taking any task that has nothing left w
 from collections import deque
 
 def find_order(num_courses, prerequisites):
-    after = [[] for _ in range(num_courses)]
-    incoming = [0] * num_courses
+    after = [[] for _ in range(num_courses)]   # after[c]: the courses that wait on c
+    incoming = [0] * num_courses               # how many courses each one still waits on
     for course, needed in prerequisites:       # needed must come before course
         after[needed].append(course)
         incoming[course] += 1
-    queue = deque(c for c in range(num_courses) if incoming[c] == 0)
+    queue = deque(c for c in range(num_courses) if incoming[c] == 0)   # free to take now
     order = []
     while queue:
-        c = queue.popleft()
+        c = queue.popleft()                    # take a course that is free
         order.append(c)
-        for nxt in after[c]:
-            incoming[nxt] -= 1
+        for nxt in after[c]:                   # every course that was waiting on c
+            incoming[nxt] -= 1                 # it waits on one course fewer
             if incoming[nxt] == 0:
-                queue.append(nxt)
-    return order if len(order) == num_courses else []
+                queue.append(nxt)              # now it is free too
+    return order if len(order) == num_courses else []   # a shorter order means a cycle
 ```
+
+### Step by step
+
+On the four courses in the picture. The counts start as course 0: 0, course 1: 1, course 2: 1, course 3: 2.
+
+| Course taken | `order` after | Counts lowered | Queue after |
+| --- | --- | --- | --- |
+| 0 | \[0\] | course 1 from 1 to 0, course 2 from 1 to 0 | 1, 2 |
+| 1 | \[0, 1\] | course 3 from 2 to 1 | 2 |
+| 2 | \[0, 1, 2\] | course 3 from 1 to 0 | 3 |
+| 3 | \[0, 1, 2, 3\] | none | empty |
+
+All four courses are in the order, so there is no cycle.
 
 ### Watch out
 
@@ -603,10 +761,20 @@ When steps have different costs, the route with the fewest steps is not always t
 + Node 3 → Node 2: costs 2
 + Node 2 → Node 4: costs 1
 
+### Why it works
+
+Take the cheapest place that is not settled yet. Any other route to it would have to pass through a place that already costs at least as much, and no step has a negative cost, so no other route can be cheaper. That is why its cost is final the moment it is taken out.
+
 ### When to use it
 
 - The connections have costs, such as time, price or distance, and the question asks for the cheapest or fastest route.
 - No cost is negative.
+
+Wording that points to it:
+
+- “Each edge has a **travel time**. How long until the signal reaches **all nodes**?”
+- “Find the route with the **minimum effort**.”
+- “Find the **cheapest** price from the source to the destination.”
 
 ### How to think about it
 
@@ -620,21 +788,35 @@ When steps have different costs, the route with the fewest steps is not always t
 import heapq
 
 def network_delay_time(times, n, k):
-    graph = {i: [] for i in range(1, n + 1)}
+    graph = {i: [] for i in range(1, n + 1)}   # node -> list of (neighbour, cost)
     for u, v, w in times:
         graph[u].append((v, w))
-    dist = {}                          # node -> final shortest time
-    heap = [(0, k)]
+    dist = {}                                  # settled nodes and their final cost
+    heap = [(0, k)]                            # (cost so far, node), cheapest first
     while heap:
-        d, node = heapq.heappop(heap)
-        if node in dist:               # already settled with a smaller time
+        d, node = heapq.heappop(heap)          # the cheapest entry
+        if node in dist:                       # already settled at a lower cost
             continue
-        dist[node] = d
+        dist[node] = d                         # this cost is final
         for nxt, w in graph[node]:
             if nxt not in dist:
-                heapq.heappush(heap, (d + w, nxt))
-    return max(dist.values()) if len(dist) == n else -1
+                heapq.heappush(heap, (d + w, nxt))    # one possible cost for the neighbour
+    return max(dist.values()) if len(dist) == n else -1   # the slowest node, or -1 if one is unreachable
 ```
+
+### Step by step
+
+On the four nodes in the picture, starting from node 1. Heap entries are (cost so far, node).
+
+| Popped | What happens | Pushed | Settled so far |
+| --- | --- | --- | --- |
+| (0, 1) | node 1 is settled at 0 | (4, 2), (1, 3) | 1 at 0 |
+| (1, 3) | node 3 is settled at 1 | (3, 2) | 1 at 0, 3 at 1 |
+| (3, 2) | node 2 is settled at 3 | (4, 4) | 1 at 0, 3 at 1, 2 at 3 |
+| (4, 2) | node 2 is already settled: skip |  | no change |
+| (4, 4) | node 4 is settled at 4 |  | all four |
+
+The largest settled cost is 4, so the answer is 4.
 
 ### Watch out
 
@@ -659,10 +841,19 @@ Union-Find keeps track of which group each item is in. Every item points toward 
 + Node 1 → Node 2
 + Node 2 → Node 3
 
+### Why it works
+
+Two items are connected exactly when following their pointers ends at the same leader. Joining two groups then takes one change: point one leader at the other.
+
 ### When to use it
 
 - Connections arrive one at a time, and you need to know whether two items are already connected.
 - The question asks for the number of groups, or for the connection that closes a cycle.
+
+Wording that points to it:
+
+- “Return the **number of provinces**, where a province is a group of directly or indirectly connected cities.”
+- “Return an edge that can be **removed** so that the graph becomes a tree.”
 
 ### How to think about it
 
@@ -674,20 +865,30 @@ Union-Find keeps track of which group each item is in. Every item points toward 
 
 ```python
 def find_redundant_connection(edges):
-    parent = list(range(len(edges) + 1))
+    parent = list(range(len(edges) + 1))       # every node starts as its own leader
 
-    def find(x):
-        while parent[x] != x:
+    def find(x):                               # the leader of x's group
+        while parent[x] != x:                  # keep following pointers
             parent[x] = parent[parent[x]]      # shorten the path as you go
             x = parent[x]
         return x
 
     for a, b in edges:
         leader_a, leader_b = find(a), find(b)
-        if leader_a == leader_b:
-            return [a, b]
-        parent[leader_a] = leader_b
+        if leader_a == leader_b:               # already connected
+            return [a, b]                      # so this edge closes a cycle
+        parent[leader_a] = leader_b            # join the two groups
 ```
+
+### Step by step
+
+On the edges 1-2, 1-3, 2-3 from the picture.
+
+| Edge | Leader of the first node | Leader of the second node | What happens | Pointers after |
+| --- | --- | --- | --- | --- |
+| 1-2 | 1 | 2 | different: join | 1 points to 2 |
+| 1-3 | 2 | 3 | different: join | 1 points to 2, 2 points to 3 |
+| 2-3 | 3 | 3 | the same: return \[2, 3\] | no change |
 
 ### Watch out
 
