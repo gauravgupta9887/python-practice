@@ -108,8 +108,8 @@ The answer is `ways[5]`, which is 8.
 
 ### Problems
 
-- [ ] **Climbing Stairs** (LC 70, easy, core): the code above; write it from memory
-- [ ] **House Robber** (LC 198, medium, core): use the four answers in the table
+- [x] **Climbing Stairs** (LC 70, easy, core): the code above; write it from memory
+- [x] **House Robber** (LC 198, medium, core): use the four answers in the table
 - [ ] **Min Cost Climbing Stairs** (LC 746, easy): the same row, with a cost added
 - [ ] **Decode Ways** (LC 91, medium): one or two digits back
 
@@ -174,14 +174,14 @@ def coin_change(coins, amount):
 
 `coin_change([1, 3, 4], 6)`. The row starts with `need[0] = 0`.
 
-| `a` | Last coin 1 | Last coin 3 | Last coin 4 | `need[a]` |
-| --- | --- | --- | --- | --- |
-| 1 | need\[0\] + 1 = 1 | does not fit | does not fit | 1 |
-| 2 | need\[1\] + 1 = 2 | does not fit | does not fit | 2 |
-| 3 | need\[2\] + 1 = 3 | need\[0\] + 1 = 1 | does not fit | 1 |
-| 4 | need\[3\] + 1 = 2 | need\[1\] + 1 = 2 | need\[0\] + 1 = 1 | 1 |
-| 5 | need\[4\] + 1 = 2 | need\[2\] + 1 = 3 | need\[1\] + 1 = 2 | 2 |
-| 6 | need\[5\] + 1 = 3 | need\[3\] + 1 = 2 | need\[2\] + 1 = 3 | 2 |
+| `a` | Last coin 1   | Last coin 3   | Last coin 4   | `need[a]` |
+| --- | ------------- | ------------- | ------------- | --------- |
+| 1   | need0 + 1 = 1 | does not fit  | does not fit  | 1         |
+| 2   | need1 + 1 = 2 | does not fit  | does not fit  | 2         |
+| 3   | need2 + 1 = 3 | need0 + 1 = 1 | does not fit  | 1         |
+| 4   | need3 + 1 = 2 | need1 + 1 = 2 | need0 + 1 = 1 | 1         |
+| 5   | need4 + 1 = 2 | need2 + 1 = 3 | need1 + 1 = 2 | 2         |
+| 6   | need5 + 1 = 3 | need3 + 1 = 2 | need2 + 1 = 3 | 2         |
 
 The answer is `need[6]`, which is 2.
 
