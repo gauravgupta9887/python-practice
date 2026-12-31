@@ -37,7 +37,7 @@ Two more signs: you make a choice at every step, and trying every combination wo
 
 Write the answers in a row, from the smallest version of the problem up to the one you were asked. Each box is worked out from one or two boxes just before it. The picture counts the ways to climb 5 stairs taking 1 or 2 steps at a time.
 
-![Diagram: Each box is the sum of the two boxes before it (climbing stairs · ways to reach each of 6 steps)](images/chart-7ea151258dec0479.png)
+![Diagram: Each box is the sum of the two boxes before it (climbing stairs · ways to reach each of 6 steps)](images/chart-1a9fde347d57edce.png)
 
 + step 0 · step 1 · step 2 · step 3 · step 4 · step 5
 + 1
@@ -200,7 +200,7 @@ The answer is `need[6]`, which is 2.
 
 Box `i` holds the length of the longest increasing run of picks that ends exactly at number `i`. To fill it, look at every earlier number that is smaller, take the best of their boxes, and add 1.
 
-![Diagram: Each box looks back at every smaller number before it (longest increasing subsequence · filling the box for 5 in 3, 1, 4, 2, 5)](images/chart-2f8822a52ea765f6.png)
+![Diagram: Each box looks back at every smaller number before it (longest increasing subsequence · filling the box for 5 in 3, 1, 4, 2, 5)](images/chart-7f29cde973a54a8a.png)
 
 *The text below describes the image above and may be incomplete or inexact.*
 
@@ -379,3 +379,209 @@ The answer is `ways[2][2]`, which is 6.
 
 - [ ] Unique Paths (LC 62)
 - [ ] Minimum Path Sum (LC 64). Hint: it is the same table. A box means the cheapest cost to reach that cell. The rule takes the smaller of the cell above and the cell to the left, then adds the cell’s own cost. The first row and the first column are running sums.
+
+## 5. Two strings: a table with one string along each side (longest common subsequence)
+
+Put one string down the side of a table and the other along the top. Each box holds the answer for the first few letters of each string. A box is filled from three neighbours: the box above, the box to the left, and the box diagonally up-left.
+
+![Diagram: Matching letters add 1 to the box diagonally up-left (longest common subsequence · the table for abc and ac)](images/chart-81280b6114dba27e.png)
+
++ empty · a · c
++ empty · a · b · c
++ 0 (empty)
++ 0 (a)
++ 0 (c)
++ 0 (empty) (a)
++ 1 (a) (a)
++ 1 (c) (a)
++ 0 (empty) (b)
++ 1 (a) (b)
++ 1 (c) (b)
++ 0 (empty) (c)
++ 1 (a) (c)
++ 2 (c) (c)
++ c = c, so 1 + 1 = 2
++ Rows are the letters of abc and columns are the letters of ac. Row 0 and column 0 stand for an empty string.
++ Letters match: 1 + the box diagonally up-left. No match: the larger of the box above and the box to the left.
++ 1 → 2
+
+### Why it works
+
+Look only at the last letter of each piece.
+
+If the two last letters are the same, that letter can be the last letter of the common subsequence. Remove it from both pieces, and what remains is a smaller version of the same question. Its answer is the box diagonally up-left, so this box is that answer plus 1.
+
+If the two last letters differ, they cannot both be the last matched letter. So at least one of them can be dropped without losing anything. Dropping the last letter of the first string gives the box above. Dropping the last letter of the second string gives the box to the left. Take the larger of the two.
+
+### When to use it
+
+- The input is two strings or two lists, and you compare them letter by letter.
+- Letters must keep their order, and you may skip letters.
+
+Wording that points to it:
+
+- “longest common subsequence”
+- “the fewest edits to turn one word into another”
+- “the fewest deletions to make two strings equal”
+
+### How to think about it
+
+| Question | Answer for this problem |
+| --- | --- |
+| What does a box mean? | `best[i][j]` is the length of the longest common subsequence of the first `i` letters of `a` and the first `j` letters of `b` |
+| What is the rule? | Letters match: `best[i-1][j-1] + 1`. Otherwise: the larger of `best[i-1][j]` and `best[i][j-1]` |
+| What are the starting values? | Row 0 and column 0 are all 0, because an empty string has nothing in common with anything |
+| Which box is the answer? | The bottom-right box |
+
+Try writing the code now, before you read the next part.
+
+### Code
+
+```python
+def longest_common_subsequence(a, b):
+    rows, cols = len(a) + 1, len(b) + 1               # one extra row and column for "empty"
+    best = [[0] * cols for _ in range(rows)]          # row 0 and column 0 stay 0
+    for i in range(1, rows):                          # i letters of a
+        for j in range(1, cols):                      # j letters of b
+            if a[i - 1] == b[j - 1]:                  # the last letters match
+                best[i][j] = best[i - 1][j - 1] + 1   # 1 + the box diagonally up-left
+            else:
+                best[i][j] = max(best[i - 1][j], best[i][j - 1])   # drop a letter from a, or from b
+    return best[rows - 1][cols - 1]                   # the bottom-right box
+```
+
+It fills each box once, so it takes len(a) × len(b) steps.
+
+### Step by step
+
+`longest_common_subsequence("abc", "ac")`. Row 0 and column 0 are all 0, so six boxes are left to fill.
+
+| Letter of a | Letter of b | Match? | Boxes used | best |
+| --- | --- | --- | --- | --- |
+| a | a | yes | diagonal 0 | 0 + 1 = 1 |
+| a | c | no | above 0, left 1 | 1 |
+| b | a | no | above 1, left 0 | 1 |
+| b | c | no | above 1, left 1 | 1 |
+| c | a | no | above 1, left 0 | 1 |
+| c | c | yes | diagonal 1 | 1 + 1 = 2 |
+
+The answer is the bottom-right box, which is 2. The common subsequence is “ac”.
+
+### Watch out
+
+- The table has one more row and column than the strings have letters. So box `(i, j)` is about the letters `a[i - 1]` and `b[j - 1]`. Most mistakes in this problem are this off-by-one.
+- A subsequence may skip letters. A substring may not, and that is a different problem.
+- Build the table with a list comprehension, as in section 4.
+
+### Problems
+
+- [ ] Longest Common Subsequence (LC 1143)
+- [ ] Later, optional: Edit Distance (LC 72). Hint: it is the same table. A box means the fewest edits. Letters match: copy the diagonal box. Otherwise: 1 + the smallest of the diagonal box, the box above and the box to the left.
+
+## 6. Take it or leave it: can some of the numbers add up to a target (partition equal subset sum)
+
+Keep one box for every sum from 0 to the target. A box says whether that sum can be made from the numbers considered so far. Each new number can be taken or left, and taking it makes new sums reachable.
+
+![Diagram: Each new number makes more sums reachable (partition equal subset sum · reachable sums for 3, 1, 4)](images/chart-c28c9f649cec2ac6.png)
+
++ sum · 0 · 1 · 2 · 3 · 4
++ start · after 3 · after 1 · after 4
++ yes (start)
++ no (start)
++ no (start)
++ no (start)
++ no (start)
++ yes (after 3)
++ no (after 3)
++ no (after 3)
++ yes \[1\] (after 3)
++ no (after 3)
++ yes (after 1)
++ yes (after 1)
++ no (after 1)
++ yes (after 1)
++ yes \[2\] (after 1)
++ yes (after 4)
++ yes (after 4)
++ no (after 4)
++ yes (after 4)
++ yes (after 4)
++ 4 - 1 = 3
++ Numbers 3, 1, 4. Each row shows which sums can be made once one more number has been considered.
++ With the number 1, sum 4 becomes reachable because 4 - 1 = 3 was reachable in the row above.
++ yes \[1\] → yes \[2\]
+
+### Why it works
+
+Splitting a list into two halves with equal sums is the same as finding some numbers that add up to half the total. The rest then add up to the other half.
+
+Now consider one number `x` at a time. A sum `s` can be made using `x` exactly when `s - x` could already be made without `x`. So for each `x`, look at every sum `s` and ask whether `s - x` was reachable before.
+
+The sums are visited from high to low. That way `reach[s - x]` still holds the answer from before `x`, and `x` is used at most once.
+
+### When to use it
+
+- Each item can be used at most once: take it or leave it.
+- You are asked whether a total can be reached, or for the best total within a limit.
+
+Wording that points to it:
+
+- “can the list be split into two parts with equal sums”
+- “is there a subset that adds up to the target”
+- “each item can be chosen at most once”
+
+Compare this with Coin Change in section 2, where a coin can be used any number of times.
+
+### How to think about it
+
+| Question | Answer for this problem |
+| --- | --- |
+| What does a box mean? | `reach[s]` is True when some of the numbers considered so far add up to `s` |
+| What is the rule? | For a new number `x`: `reach[s]` becomes True if `reach[s - x]` was True before `x` |
+| What are the starting values? | `reach[0]` is True, because taking nothing adds up to 0. Every other box is False |
+| Which box is the answer? | `reach[target]`, where the target is half the total |
+
+Try writing the code now, before you read the next part.
+
+### Code
+
+```python
+def can_partition(nums):
+    total = sum(nums)
+    if total % 2 == 1:                        # an odd total cannot be split into two equal halves
+        return False
+    target = total // 2                       # each half must add up to this
+    reach = [False] * (target + 1)            # reach[s]: can some numbers add up to s?
+    reach[0] = True                           # taking nothing adds up to 0
+    for x in nums:                            # consider one number at a time
+        for s in range(target, x - 1, -1):    # from high to low, so x is used at most once
+            if reach[s - x]:                  # s - x could be made without x
+                reach[s] = True               # so s can be made by taking x
+    return reach[target]
+```
+
+It takes (how many numbers) × (target) steps.
+
+### Step by step
+
+`can_partition([3, 1, 4])`. The total is 8, so the target is 4.
+
+|  | sum 0 | sum 1 | sum 2 | sum 3 | sum 4 |
+| --- | --- | --- | --- | --- | --- |
+| start | yes | no | no | no | no |
+| after 3 | yes | no | no | yes | no |
+| after 1 | yes | yes | no | yes | yes |
+| after 4 | yes | yes | no | yes | yes |
+
+After 3: sum 3 is reachable because 3 - 3 = 0 was reachable. After 1: sum 4 is reachable because 4 - 1 = 3 was reachable, and sum 1 because 1 - 1 = 0 was. The answer is `reach[4]`, which is True: 3 + 1 on one side and 4 on the other.
+
+### Watch out
+
+- Visit the sums from high to low. From low to high, one number gets used twice: with a single 3, sum 3 becomes reachable and then sum 6 uses it again.
+- An odd total can never be split, so return False before building anything.
+- The loop direction is the difference from Coin Change. There each coin may be reused, so the order does not need this care.
+
+### Problems
+
+- [ ] Partition Equal Subset Sum (LC 416)
+- [ ] Later, optional: Target Sum (LC 494). Hint: use the same boxes, with each box holding a count of ways in place of yes or no.
